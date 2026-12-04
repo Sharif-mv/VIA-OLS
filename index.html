@@ -743,14 +743,41 @@ details{font-size:14px;color:var(--mute)}summary{cursor:pointer;font-weight:600;
 .compass a{display:flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;background:var(--bg)!important;border-radius:4px}
 .compass svg{display:block}
 #rhint{color:var(--mute)}
-@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.mapwrap{height:62vh;min-height:380px}aside{border-left:0;border-top:1px solid var(--line)}.leg{display:none}}
+.seg{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{min-height:34px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--ink);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#handle{display:none}
+.st{display:none}body.m .lt{display:none}body.m .st{display:inline}
+#note{cursor:pointer}
+body.d .app{grid-template-columns:minmax(0,1fr) min(440px,46vw)}
+body.m{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.m header{padding:8px 12px;flex-wrap:nowrap;align-items:center}
+body.m header p{display:none}
+body.m h1{font-size:19px}
+body.m .app{display:block;flex:1;height:auto;min-height:0}
+body.m .mapwrap{height:100%}
+body.m aside{position:fixed;left:0;right:0;bottom:0;z-index:1000;max-width:560px;margin:0 auto;background:var(--bg);border:0;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0004;padding:0 14px calc(18px + env(safe-area-inset-bottom));gap:12px;max-height:38dvh;transition:max-height .25s ease}
+body.m aside.full{max-height:84dvh}
+body.m #handle{display:flex;order:-3;position:sticky;top:0;z-index:2;background:var(--bg);flex-direction:column;align-items:center;gap:4px;width:100%;min-height:44px;padding:8px 0 4px;border:0;color:var(--mute);font:600 13px "Barlow Semi Condensed",sans-serif;border-radius:0}
+body.m #handle i{width:44px;height:5px;border-radius:3px;background:var(--line)}
+body.m #hsec{order:-2}
+body.m #res{order:-1}
+body.m .seg button{padding:0 9px;font-size:13px;min-height:32px}
+body.m .rbody{grid-template-columns:84px minmax(0,1fr)}
+body.m .fig{height:180px}
+body.m .verdict h2{font-size:22px}
+body.m .leg,body.m #readout{display:none}
+body.m #note{bottom:calc(38dvh + 10px);left:10px;right:10px;max-width:none}
+body.m .chips{left:54px}
+@media (prefers-reduced-motion:reduce){aside{transition:none!important}}
 @media(max-width:420px){.rbody{grid-template-columns:1fr}.fig{height:160px}}
 </style>
 </head>
 <body>
 <header>
- <h1>VIA RWY 18/36 — will it infringe the OLS?</h1>
+ <h1><span class="lt">VIA RWY 18/36 — will it infringe the OLS?</span><span class="st">VIA OLS check</span></h1>
  <p>Tap the map to pin an object, enter its height, and read the governing surface. Code 4F, precision CAT I, runway 2.3 m AMSL.</p>
+ <div class="seg" role="group" aria-label="Layout"><button type="button" data-v="auto">Auto</button><button type="button" data-v="m" aria-label="Mobile layout">Mobile</button><button type="button" data-v="d" aria-label="Desktop layout">Desktop</button></div>
 </header>
 <div class="app">
  <div class="mapwrap">
@@ -774,13 +801,16 @@ details{font-size:14px;color:var(--mute)}summary{cursor:pointer;font-weight:600;
   <div id="readout">Hover or tap the map – the limit at that spot shows here</div>
   <div id="note" hidden></div>
  </div>
- <aside>
-  <section>
+ <aside id="side">
+  <button type="button" id="handle" aria-expanded="false"><i></i><span>Show more</span></button>
+  <section id="hsec">
    <div class="row">
     <label class="f">Height of erection above ground (m)<input id="iH" type="number" inputmode="decimal" step="0.1" min="0" placeholder="e.g. 25"></label>
     <label class="f">Ground elevation (m AMSL)<input id="iG" type="number" inputmode="decimal" step="0.1" value="2.3"></label>
    </div>
-   <label class="f" style="margin-top:10px">Object name / reference<input id="iN" type="text" placeholder="e.g. Crane – North Apron works"></label>
+  </section>
+  <section>
+   <label class="f">Object name / reference<input id="iN" type="text" placeholder="e.g. Crane – North Apron works"></label>
    <p class="hint" id="rhint" style="margin-top:8px">Rotate the map with two fingers (on a computer: hold Shift and scroll). Map heading <b id="brg">0°</b> – tap the compass to return to north up.</p>
    <p class="hint" style="margin-top:8px">Include antennas, lightning rods and crane jibs in the height. Ground defaults to runway elevation; use surveyed site level where known.</p>
   </section>
@@ -908,6 +938,22 @@ function fmtDMS(v, pos, neg, w) {
 prepare();
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- layout ---------- */
+let view = 'auto'; try { view = localStorage.getItem('via-ols-view') || 'auto'; } catch (e) {}
+const mq = matchMedia('(max-width: 900px)');
+function applyView() {
+  const m = view === 'm' || (view === 'auto' && mq.matches);
+  document.body.classList.toggle('m', m); document.body.classList.toggle('d', !m);
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view));
+  if (!m) sheet(false);
+}
+function sheet(open) { const a = $('side'); a.classList.toggle('full', open); $('handle').setAttribute('aria-expanded', open); $('handle').querySelector('span').textContent = open ? 'Show map' : 'Show more'; if (!open) a.scrollTop = 0; }
+document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; try { localStorage.setItem('via-ols-view', view); } catch (er) {} applyView(); });
+mq.addEventListener('change', applyView);
+$('note').addEventListener('click', () => { $('note').hidden = true; });
+$('handle').addEventListener('click', () => sheet(!$('side').classList.contains('full')));
+applyView();
 const f1 = v => v == null ? '–' : v.toFixed(1), ft = v => Math.round(v * 3.28084);
 const VC = { PEN:'bad', OFZ:'bad', STRIP:'bad', OUT150:'bad', TIGHT:'warn', CLEAR:'ok', OUT:'ok', LIM:'' };
 const COL = { bad:'#c8102e', warn:'#d98a00', ok:'#0a7d3e', '':'#a3156b' };
@@ -938,7 +984,7 @@ const BM = {
   none: []
 };
 let cur = 'sat', fails = 0, ok = false;
-for (const k in BM) for (const l of BM[k]) { l.on('tileerror', () => { if (!ok && ++fails === 3) { const n = $('note'); n.hidden = false; n.textContent = 'Basemap tiles can’t load in this view. Open the downloaded HTML file in a browser (or host it) to see satellite or street maps under the surfaces.'; } }); l.on('tileload', () => { ok = true; $('note').hidden = true; }); }
+for (const k in BM) for (const l of BM[k]) { l.on('tileerror', () => { if (!ok && ++fails === 3) { const n = $('note'); n.hidden = false; n.textContent = 'Basemap tiles can’t load in this view. Open the downloaded HTML file in a browser (or host it) to see satellite or street maps under the surfaces. (Tap to close)'; } }); l.on('tileload', () => { ok = true; $('note').hidden = true; }); }
 function setBM(k) {
   BM[cur].forEach(l => map.removeLayer(l)); cur = BM[k] ? k : 'sat';
   BM[cur].forEach(l => { l.addTo(map); l.bringToBack(); });
@@ -977,7 +1023,7 @@ map.on('mousemove', e => {
     r.gov ? 'Max top here <b>' + f1(r.limit) + ' m AMSL</b> · ' + f1(r.limit - g) + ' m above ground · ' + esc(r.gov.n.replace(/ \(.*?\)/, '')) :
     'Outside the OLS – 150 m AGL obstacle rule applies';
 });
-map.on('click', e => addPin(e.latlng.lat, e.latlng.lng));
+map.on('click', e => { addPin(e.latlng.lat, e.latlng.lng); if (document.body.classList.contains('m')) { sheet(false); } });
 
 function numG() { const v = parseFloat($('iG').value); return isFinite(v) ? v : D.elev; }
 function numH() { const v = parseFloat($('iH').value); return isFinite(v) ? v : null; }
