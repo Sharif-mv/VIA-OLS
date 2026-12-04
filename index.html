@@ -912,8 +912,8 @@ const f1 = v => v == null ? '–' : v.toFixed(1), ft = v => Math.round(v * 3.280
 const VC = { PEN:'bad', OFZ:'bad', STRIP:'bad', OUT150:'bad', TIGHT:'warn', CLEAR:'ok', OUT:'ok', LIM:'' };
 const COL = { bad:'#c8102e', warn:'#d98a00', ok:'#0a7d3e', '':'#a3156b' };
 let pins = [], sel = null, seq = 1;
-try { const s = JSON.parse(localStorage.getItem('via-ols-pins') || 'null'); if (s) { pins = s.pins; seq = s.seq; } } catch (e) {}
-const save = () => { try { localStorage.setItem('via-ols-pins', JSON.stringify({ pins: pins.map(p => ({ id:p.id, n:p.n, lat:p.lat, lon:p.lon, h:p.h, g:p.g })), seq })); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem('via-ols-pins-v2') || 'null'); if (s) { pins = s.pins; seq = s.seq; } } catch (e) {}
+const save = () => { try { localStorage.setItem('via-ols-pins-v2', JSON.stringify({ pins: pins.map(p => ({ id:p.id, n:p.n, lat:p.lat, lon:p.lon, h:p.h, g:p.g })), seq })); } catch (e) {} };
 
 /* ---------- map ---------- */
 const map = L.map('map', { zoomControl: true, preferCanvas: true, attributionControl: true, rotate: true, bearing: 0, touchRotate: true, shiftKeyRotate: true, rotateControl: false }).setView([4.197, 73.531], 13);
@@ -1096,8 +1096,7 @@ let top = false; try { top = window.top === window.self; } catch (e) {}
 if (top) { $('bDl').hidden = false; $('bDl').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type:'text/csv' })); a.download = 'VIA_OLS_pin_check.csv'; a.click(); }); }
 
 /* ---------- start ---------- */
-if (!pins.length) addPin(...toLL(200, -2900), { n:'Example – 30 m mast (drag me)', h:30, g:2.3 });
-else { pins.forEach(mount); select(pins[pins.length - 1].id); }
+if (pins.length) { pins.forEach(mount); select(pins[pins.length - 1].id); } else { renderRes(null); renderList(); }
 }
 </script>
 </body>
