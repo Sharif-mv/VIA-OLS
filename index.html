@@ -740,6 +740,10 @@ details{font-size:14px;color:var(--mute)}summary{cursor:pointer;font-weight:600;
 .pin span{position:absolute;left:26px;top:2px;white-space:nowrap;background:var(--bg);color:var(--ink);font:700 12px "Barlow Semi Condensed",sans-serif;padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
 .clab{font:700 11px "Barlow Semi Condensed",sans-serif;color:#0b2545;background:#ffffffd0;padding:0 3px;border-radius:3px;white-space:nowrap;transform:translate(-50%,-50%)}
 .leaflet-container{font:inherit}
+.vlab{display:block;font:600 13px "Barlow Semi Condensed",sans-serif;opacity:.85;margin-bottom:2px}
+.verdict+.verdict{border-top:2px solid var(--bg)}
+.k{display:inline-block;font:700 11px "Barlow Semi Condensed",sans-serif;padding:0 5px;border-radius:4px;margin-right:4px;color:#fff;vertical-align:1px}.k.OFS{background:#a3156b}.k.OES{background:#0e7c86}.k.OLS{background:#1f6fb5}
+h4{font:700 15px "Barlow Semi Condensed",sans-serif;margin:4px 0 2px}
 .compass a{display:flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;background:var(--bg)!important;border-radius:4px}
 .compass svg{display:block}
 #rhint{color:var(--mute)}
@@ -775,7 +779,7 @@ body.m .chips{left:54px}
 </head>
 <body>
 <header>
- <h1><span class="lt">VIA RWY 18/36 — will it infringe the OLS?</span><span class="st">VIA OLS check</span></h1>
+ <h1><span class="lt">VIA RWY 18/36 — will it infringe the OLS or the new OFS/OES?</span><span class="st">VIA OLS check</span></h1>
  <p>Tap the map to pin an object, enter its height, and read the governing surface. Code 4F, precision CAT I, runway 2.3 m AMSL.</p>
  <div class="seg" role="group" aria-label="Layout"><button type="button" data-v="auto">Auto</button><button type="button" data-v="m" aria-label="Mobile layout">Mobile</button><button type="button" data-v="d" aria-label="Desktop layout">Desktop</button></div>
 </header>
@@ -783,20 +787,22 @@ body.m .chips{left:54px}
  <div class="mapwrap">
   <div id="map" role="application" aria-label="Map of obstacle limitation surfaces. Click to place a pin."></div>
   <div class="chips">
+   <label class="chip">Surfaces <select id="sch" aria-label="Surface set"><option value="cur">Current OLS (to 2030)</option><option value="new">New OFS + OES (2030)</option><option value="both">Both – compare</option></select></label>
    <label class="chip">Basemap <select id="bm" aria-label="Basemap"><option value="sat">Satellite</option><option value="hyb">Satellite + labels</option><option value="osm">Streets</option><option value="topo">Topographic</option><option value="none">None (chart only)</option></select></label>
    <label class="chip"><input type="checkbox" id="lHeat" checked> Height map <input type="range" id="op" min="0" max="100" value="45" aria-label="Height map opacity" style="width:70px;accent-color:var(--mag)"></label>
    <label class="chip"><input type="checkbox" id="lSurf" checked> Surface outlines</label>
    <label class="chip"><input type="checkbox" id="lCont"> Contours</label>
   </div>
   <div class="leg" aria-hidden="true">
-   <b>Max height above RWY</b><br>
+   <b>Max height above RWY</b><br><span style="color:var(--mute);font-size:12px">lowest surface</span><br>
    <i style="background:#7a0019"></i>Strip – no objects<br>
    <i style="background:#e4392b"></i>0–20 m<br>
    <i style="background:#fdb47f"></i>20–45 m<br>
-   <i style="background:#fde08c"></i>45 m IHS<br>
-   <i style="background:#9fd98a"></i>45–150 m conical<br>
-   <i style="background:#9ecae1"></i>150 m approach<br>
-   <i style="background:#08519c"></i>150–300 m take-off
+   <i style="background:#fde08c"></i>45 m<br>
+   <i style="background:#9fd98a"></i>45–150 m<br>
+   <i style="background:#9ecae1"></i>150 m<br>
+   <i style="background:#08519c"></i>150–300 m<br>
+   <span id="lgNew"><i style="background:none;border-top:2px solid #a3156b;height:0"></i>OFS outline<br><i style="background:none;border-top:2px dashed #0e7c86;height:0"></i>OES outline</span>
   </div>
   <div id="readout">Hover or tap the map – the limit at that spot shows here</div>
   <div id="note" hidden></div>
@@ -819,6 +825,7 @@ body.m .chips{left:54px}
    <button id="bC" class="ghost">Place pin</button>
   </section>
   <p class="hint" id="cErr" hidden style="color:var(--bad)">Couldn't read that. Use decimal degrees (4.1972, 73.5310) or DMS (04°11′50″N 073°31′52″E).</p>
+  <label class="f" id="tsl" hidden>New OFS transitional slope<select id="trs" style="font:16px Barlow,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);color:var(--ink)"><option value="0.2">20 % – maximum allowed by 4.2.2.5</option><option value="0.143">14.3 % – same as current Table 4-1 (code 3–4)</option></select></label>
   <section id="res" aria-live="polite"></section>
   <section>
    <h3>Pins</h3>
@@ -835,6 +842,9 @@ body.m .chips{left:54px}
    <summary>How the check works</summary>
    <p>Every surface in the KMZ is a flat panel with absolute elevations. At the pin, the tool finds every panel that covers the point, works out each panel's elevation there, and takes the lowest one as the governing surface. That is the Annex 14 rule where surfaces overlap. Top of object = ground + height. If the top is above the governing surface, the object penetrates it.</p>
    <p>Inside the runway strip no fixed object is allowed (frangible, mounted navaids only). Inside the OFZ (inner approach, inner transitional, balked landing), anything that penetrates is not permitted. Outside the OLS, an object 150 m or more above ground is still an obstacle under Annex 14 §4.3, unless an aeronautical study shows it is not a hazard.</p>
+   <p><b>New OFS + OES (Annex 14 Amendment 18, applicable 21 Nov 2030).</b> Obstacle free surfaces (OFS) are hard limits. No fixed objects are allowed above the inner approach, inner transitional or balked landing surfaces (4.4.1), and no new objects or extensions above the approach or transitional surfaces (4.4.4). Obstacle evaluation surfaces (OES) are not a ban: an object penetrating them is allowed only if an aeronautical study shows no adverse effect on safety or regularity (4.4.8). Outside all surfaces, objects 100 m or more above ground should be treated as obstacles (4.6.1).</p>
+   <p>Modelled for aeroplane design group V (A380: wingspan under 80 m, threshold speed under 166 kt), both runway ends precision CAT I. OFS: approach 200 m inner edge, 60 m before the threshold, 10% divergence, 3.33% for 4 500 m. Transitional lower edge 100 m from the centreline, slope as selected, up to 60 m above the threshold. Inner approach 120 m × 1 350 m. Inner transitional 33.3%. Balked landing 1 800 m after the threshold, 120 m inner edge, 10%, 3.33%. OES: horizontal surface 10 750 m from the thresholds at 90 m. Straight-in surface 3 350 m at 45 m, plus a 7 410 m-wide rectangle to 5 350 m beyond the thresholds at 60 m. Precision approach surface (Table 4-12) at both ends with 14.3% transitional to 300 m. Instrument departure from the end of TODA (300 m clearway) at +5 m, 2.5%. Take-off climb (Table 4-15) 180 m inner edge, 2% to 10 km, starting 60 m beyond the runway end.</p>
+   <p>Assumptions to confirm with MCAA: the 140 m code F inner edge (for aircraft without the specified digital avionics) is not applied; the take-off climb start distance is assumed; the strip is kept as in the KMZ. Source: ICAO State Letter AN 4/1.2.31-25/23, Amendment 18 to Annex 14 Vol I.</p>
    <p>Source model: “VIA RWY 18-36 OLS (Code 4F CAT I)” (VIA_RWY18-36_OLS_1.kmz). The KMZ's conical surface had no panels along the straight east and west sides. Those two 5% panels have been added here. Runway end coordinates in the model are approximate, so use this tool for screening, not as a formal aeronautical study.</p>
   </details>
  </aside>
@@ -931,6 +941,147 @@ function fmtDMS(v, pos, neg, w) {
   if (s >= 59.995) { s = 0; m++; } if (m === 60) { m = 0; d++; }
   return String(d).padStart(w, '0') + '°' + String(m).padStart(2, '0') + '′' + s.toFixed(2).padStart(5, '0') + '″' + h;
 }
+/* Annex 14 Amendment 18 (applicable 21 Nov 2030) – OFS / OES model for VIA RWY 18/36, ADG V.
+   Runway frame: s = metres along the runway from the south end (+N), d = metres east of centreline.
+   Needs runwayRef() and D (thresholds, ends) from core.js. */
+const NP = {
+  E: 2.3,                 // runway / threshold / aerodrome elevation (m AMSL)
+  thr18: null, thr36: null, L: 3400,
+  cwy: 300,               // clearway → TODA end = runway end + 300 m
+  ofsTrSlope: 0.20,       // 4.2.2.5 – not greater than 20 %
+  app:  { off: 60, w: 200, div: 0.10, len: 4500, slope: 0.0333 },   // Table 4-2, ADG V
+  iapp: { off: 60, w: 120, len: 1350 },                             // Table 4-5, ADG V
+  itrSlope: 0.333,                                                  // Table 4-8, ADG V
+  blk:  { dist: 1800, w: 120, div: 0.10, slope: 0.0333 },           // Table 4-9, ADG V
+  horiz: { r: 10750, h: 90 },                                       // Table 4-10, ADG V
+  sti:  { lowR: 3350, lowH: 45, upH: 60, upW: 7410, upExt: 5350 },  // Table 4-11
+  pa:   { off: 60, w: 300, s1: [3000, 0.15, 0.02], s2: [9600, 0.15, 0.025], ma: 900, m1: [1800, 0.1748, 0.025], m2: [10200, 0.25, 0.025], tr: 0.143, top: 300 }, // Table 4-12
+  dep:  { w: 300, h0: 5, slope: 0.025, s1: [3500, 0.268], s2: [8300, 0.578] }, // Table 4-13
+  toc:  { off: 60, w: 180, div: 0.125, fw: 1800, len: 10000, slope: 0.02 },    // Table 4-15, ADG V
+  ofsTop: 60
+};
+function npInit() {
+  const r18 = runwayRef(...D.thr['THR 18']), r36 = runwayRef(...D.thr['THR 36']);
+  NP.thr18 = r18.along; NP.thr36 = r36.along;
+  NP.L = Math.hypot(D.ends.N[0] - D.ends.S[0], D.ends.N[1] - D.ends.S[1]);
+}
+/* A trapezoid-type surface: starts at s0, runs in direction dir (+1 north, -1 south),
+   inner half-width hw, elevation z0, sections [[length, divergence each side, slope]] */
+function trap(s0, dir, hw, z0, secs) { return { s0, dir, hw, z0, secs, len: secs.reduce((a, b) => a + b[0], 0) }; }
+function trapAt(t, s) {   // → {w, z} at station s, or null outside its length
+  let u = (s - t.s0) * t.dir; if (u < -1e-6 || u > t.len + 1e-6) return null; u = Math.min(Math.max(u, 0), t.len);
+  let w = t.hw, z = t.z0, left = u;
+  for (const [l, dv, sl] of t.secs) { const k = Math.min(left, l); w += dv * k; z += sl * k; left -= k; if (left <= 0) break; }
+  return { w, z };
+}
+function trapZ(t, s, d) { const e = trapAt(t, s); return e && Math.abs(d) <= e.w ? e.z : null; }
+/* Transitional-type surface from a list of lower edges; each edge gives {w,z} at s. */
+function transZ(edges, s, d, slope, top) {
+  let best = null; const ad = Math.abs(d);
+  for (const f of edges) {
+    const e = f(s); if (!e || ad < e.w || e.z > top) continue;
+    const z = e.z + slope * (ad - e.w);
+    if (z <= top + 1e-9 && (best === null || z < best)) best = z;
+  }
+  return best;
+}
+function npSurfaces() {
+  const E = NP.E, T = { 18: NP.thr18, 36: NP.thr36 };
+  // landing direction: RWY 18 lands southbound (approach from north), RWY 36 northbound
+  const appDir = { 18: +1, 36: -1 };            // direction the approach surface extends outward
+  const S = [];
+  for (const r of [18, 36]) {
+    const out = appDir[r], inn = -out, th = T[r];
+    const a = NP.app, ia = NP.iapp, b = NP.blk, p = NP.pa;
+    const app = trap(th + out * a.off, out, a.w / 2, E, [[a.len, a.div, a.slope]]);
+    const iapp = trap(th + out * ia.off, out, ia.w / 2, E, [[ia.len, 0, a.slope]]);
+    const bDist = Math.min(b.dist, r === 18 ? th : NP.L - th);
+    const bs0 = th + inn * bDist;
+    const blkLen = NP.ofsTop / b.slope;
+    const blk = trap(bs0, inn, b.w / 2, E, [[blkLen, b.div, b.slope]]);
+    S.push({ k: 'OFS', c: 'APP', n: 'OFS approach – RWY ' + r, z: (s, d) => trapZ(app, s, d), shape: app });
+    S.push({ k: 'OFS', c: 'IAPP', n: 'OFS inner approach – RWY ' + r, z: (s, d) => trapZ(iapp, s, d), shape: iapp, fixed: true });
+    S.push({ k: 'OFS', c: 'BLK', n: 'OFS balked landing – RWY ' + r, z: (s, d) => trapZ(blk, s, d), shape: blk, fixed: true });
+    // inner transitional: side of inner approach → line ±60 m → side of balked landing
+    const lo = Math.min(bs0, th + out * ia.off), hi = Math.max(bs0, th + out * ia.off);
+    const itrEdges = [s => trapAt(iapp, s), s => (s >= lo && s <= hi ? { w: ia.w / 2, z: E } : null), s => trapAt(blk, s)];
+    S.push({ k: 'OFS', c: 'ITR', n: 'OFS inner transitional – RWY ' + r, z: (s, d) => transZ(itrEdges, s, d, NP.itrSlope, E + NP.ofsTop), fixed: true });
+    S.push({ k: 'OFS', c: 'TRA', n: 'OFS transitional', z: null, app }); // filled below (shared)
+    // OES precision approach surface (ILS both ends)
+    const pApp = trap(th + out * p.off, out, p.w / 2, E, [[p.s1[0], p.s1[1], p.s1[2]], [p.s2[0], p.s2[1], p.s2[2]]]);
+    const pMa = trap(th + inn * p.ma, inn, p.w / 2, E, [p.m1, p.m2]);
+    const plo = Math.min(th + out * p.off, th + inn * p.ma), phi = Math.max(th + out * p.off, th + inn * p.ma);
+    const pTrEdges = [s => trapAt(pApp, s), s => (s >= plo && s <= phi ? { w: p.w / 2, z: E } : null), s => trapAt(pMa, s)];
+    S.push({ k: 'OES', c: 'PAPP', n: 'OES precision approach – RWY ' + r, z: (s, d) => trapZ(pApp, s, d), shape: pApp });
+    S.push({ k: 'OES', c: 'PMA', n: 'OES missed approach – RWY ' + r, z: (s, d) => trapZ(pMa, s, d), shape: pMa });
+    S.push({ k: 'OES', c: 'PTR', n: 'OES precision transitional (14.3%) – RWY ' + r, z: (s, d) => transZ(pTrEdges, s, d, p.tr, E + p.top) });
+    // departures from this runway: RWY 18 departs southbound, from the south end
+    const dEnd = r === 18 ? 0 : NP.L, dd = r === 18 ? -1 : +1, q = NP.dep, t = NP.toc;
+    const dep = trap(dEnd + dd * NP.cwy, dd, q.w / 2, E + q.h0, [[q.s1[0], q.s1[1], q.slope], [q.s2[0], q.s2[1], q.slope]]);
+    const dw = (t.fw - t.w) / 2 / t.div;   // distance to reach final width
+    const toc = trap(dEnd + dd * t.off, dd, t.w / 2, E, [[dw, t.div, t.slope], [t.len - dw, 0, t.slope]]);
+    S.push({ k: 'OES', c: 'DEP', n: 'OES instrument departure – RWY ' + r, z: (s, d) => trapZ(dep, s, d), shape: dep });
+    S.push({ k: 'OES', c: 'TOC', n: 'OES take-off climb – RWY ' + r, z: (s, d) => trapZ(toc, s, d), shape: toc });
+  }
+  // OFS transitional (shared, both approach sides + line along the runway to the strip ends)
+  const apps = S.filter(x => x.c === 'TRA').map(x => x.app);
+  const hw = NP.app.w / 2, sEnd0 = -60, sEnd1 = NP.L + 60;
+  const trEdges = [s => trapAt(apps[0], s), s => trapAt(apps[1], s), s => (s >= sEnd0 && s <= sEnd1 ? { w: hw, z: NP.E } : null)];
+  const out = S.filter(x => x.c !== 'TRA');
+  out.push({ k: 'OFS', c: 'TRA', n: 'OFS transitional', z: (s, d) => transZ(trEdges, s, d, NP.ofsTrSlope, NP.E + NP.ofsTop) });
+  // OES horizontal (stadium round both thresholds) and straight-in instrument surface
+  const a = Math.min(NP.thr18, NP.thr36), b = Math.max(NP.thr18, NP.thr36);
+  const segD = (s, d) => Math.hypot(d, s < a ? a - s : s > b ? s - b : 0);
+  out.push({ k: 'OES', c: 'HOR', n: 'OES horizontal surface (circling)', z: (s, d) => segD(s, d) <= NP.horiz.r ? NP.E + NP.horiz.h : null });
+  const st = NP.sti;
+  out.push({ k: 'OES', c: 'STI', n: 'OES straight-in approach – lower (45 m)', z: (s, d) => segD(s, d) <= st.lowR ? NP.E + st.lowH : null });
+  out.push({ k: 'OES', c: 'STI', n: 'OES straight-in approach – upper (60 m)', z: (s, d) => (s >= a - st.upExt && s <= b + st.upExt && Math.abs(d) <= st.upW / 2) ? NP.E + st.upH : null });
+  return out;
+}
+let NS = null;
+function evaluateNew(lat, lon, hgt, ground) {
+  if (!NS) { npInit(); NS = npSurfaces(); }
+  const [x, y] = toXY(lat, lon), rel = runwayRef(x, y), s = rel.along, d = rel.off, top = ground + hgt;
+  const strip = Math.abs(d) <= 150 && s >= -60 && s <= NP.L + 60; // same strip as the KMZ model (3520 × 300 m)
+  const list = [];
+  for (const f of NS) { const z = f.z(s, d); if (z !== null) list.push({ k: f.k, c: f.c, n: f.n, z, fixed: !!f.fixed }); }
+  list.sort((p, q) => p.z - q.z);
+  const ofs = list.find(v => v.k === 'OFS') || null, oes = list.find(v => v.k === 'OES') || null;
+  const r = { scheme: 'new', top, ground, hgt, strip, list, ofs, oes, rel };
+  r.gov = ofs && (!oes || ofs.z <= oes.z) ? ofs : (oes || ofs);
+  if (strip) { r.verdict = 'STRIP'; r.margin = -hgt; }
+  else if (ofs && top > ofs.z) { r.verdict = ofs.fixed ? 'NOFS_FIX' : 'NOFS'; r.margin = ofs.z - top; r.limit = ofs.z; }
+  else if (oes && top > oes.z) { r.verdict = 'NOES'; r.margin = oes.z - top; r.limit = oes.z; }
+  else if (!ofs && !oes) { r.verdict = hgt >= 100 ? 'OUT100' : 'OUT'; r.margin = null; r.limit = null; }
+  else { r.limit = Math.min(ofs ? ofs.z : 1e9, oes ? oes.z : 1e9); r.margin = r.limit - top; r.verdict = r.margin < 3 ? 'TIGHT' : 'CLEAR'; }
+  r.allow = r.limit == null ? null : r.limit - ground;
+  r.allowOfs = ofs ? ofs.z - ground : null; r.allowOes = oes ? oes.z - ground : null;
+  return r;
+}
+/* runway frame → x,y metres */
+function sdToXY(s, d) {
+  const n = D.ends.N, so = D.ends.S, L = Math.hypot(n[0] - so[0], n[1] - so[1]);
+  const ux = (n[0] - so[0]) / L, uy = (n[1] - so[1]) / L;
+  return [so[0] + s * ux + d * uy, so[1] + s * uy - d * ux];
+}
+function trapOutline(t) {
+  const pts = [], st = [0]; let acc = 0; for (const sec of t.secs) { acc += sec[0]; st.push(acc); }
+  const L = st.map(u => { const e = trapAt(t, t.s0 + t.dir * u); return [t.s0 + t.dir * u, e.w]; });
+  for (const [s, w] of L) pts.push([s, -w]);
+  for (const [s, w] of L.slice().reverse()) pts.push([s, w]);
+  return pts.map(([s, d]) => sdToXY(s, d));
+}
+function newOutlines() {
+  if (!NS) { npInit(); NS = npSurfaces(); }
+  const o = [];
+  for (const f of NS) if (f.shape) o.push({ k: f.k, c: f.c, n: f.n, r: trapOutline(f.shape) });
+  const a = Math.min(NP.thr18, NP.thr36), b = Math.max(NP.thr18, NP.thr36);
+  const stad = R => { const p = []; for (let i = 0; i <= 36; i++) { const t = Math.PI * i / 36; p.push(sdToXY(b + R * Math.sin(t), R * Math.cos(t))); } for (let i = 0; i <= 36; i++) { const t = Math.PI * i / 36; p.push(sdToXY(a - R * Math.sin(t), -R * Math.cos(t))); } return p; };
+  o.push({ k: 'OES', c: 'HOR', n: 'OES horizontal', r: stad(NP.horiz.r) });
+  o.push({ k: 'OES', c: 'STI', n: 'OES straight-in lower', r: stad(NP.sti.lowR) });
+  const u = NP.sti; o.push({ k: 'OES', c: 'STI', n: 'OES straight-in upper', r: [[a - u.upExt, -u.upW / 2], [b + u.upExt, -u.upW / 2], [b + u.upExt, u.upW / 2], [a - u.upExt, u.upW / 2]].map(([s, d]) => sdToXY(s, d)) });
+  return o;
+}
 
 </script>
 <script>
@@ -994,9 +1145,9 @@ function setBM(k) {
 let bm0 = 'sat'; try { bm0 = localStorage.getItem('via-ols-bm') || 'sat'; } catch (e) {}
 setBM(bm0);
 $('bm').addEventListener('change', e => setBM(e.target.value));
-const heat = L.imageOverlay(D.png, [[4.038993898536807, 73.470652023825], [4.3555061014631935, 73.59134797617502]], { opacity: 0.45, interactive: false }).addTo(map);
+const heat = L.imageOverlay(D.png, [[4.038993898536807, 73.470652023825], [4.3555061014631935, 73.59134797617502]], { opacity: 0.45, interactive: false });
 const LL = r => r.map(([x, y]) => toLL(x, y));
-const surfL = L.layerGroup().addTo(map), contL = L.layerGroup();
+const surfL = L.layerGroup(), contL = L.layerGroup();
 const OUT = { STRIP:['#7a0019',2,.25], RWY:['#222',1,.6], OFZ:['#ffffff',1.5,0], APP:['#1f6fb5',1.5,0], TOC:['#08306b',1.5,0], IHS:['#b8860b',1.5,0] };
 for (const s of D.surf) {
   const o = OUT[s.c]; if (!o) continue;
@@ -1009,19 +1160,59 @@ for (const c of D.cont) {
   const m = c.r[Math.floor(c.r.length / 3)];
   L.marker(toLL(m[0], m[1]), { interactive:false, icon: L.divIcon({ className:'', html:'<div class="clab">' + (c.h - D.elev).toFixed(0) + ' m</div>', iconSize:[0,0] }) }).addTo(contL);
 }
-for (const k of ['THR 18', 'THR 36']) L.circleMarker(toLL(...D.thr[k]), { radius:4, color:'#fff', fillColor:'#0b2545', fillOpacity:1, weight:2, interactive:false }).bindTooltip(k, { permanent:true, direction:'right', className:'' }).addTo(surfL);
-$('op').addEventListener('input', e => heat.setOpacity(e.target.value / 100));
-const tog = (id, layer) => $(id).addEventListener('change', e => e.target.checked ? layer.addTo(map) : map.removeLayer(layer));
-tog('lHeat', heat); tog('lSurf', surfL); tog('lCont', contL);
+const thrL = L.layerGroup().addTo(map);
+for (const k of ['THR 18', 'THR 36']) L.circleMarker(toLL(...D.thr[k]), { radius:4, color:'#fff', fillColor:'#0b2545', fillOpacity:1, weight:2, interactive:false }).bindTooltip(k, { permanent:true, direction:'right', className:'' }).addTo(thrL);
+/* new scheme layers */
+const newL = L.layerGroup();
+function buildNewOutlines() {
+  newL.clearLayers();
+  const strip = D.surf.find(s => s.c === 'STRIP'); L.polygon(LL(strip.r), { color:'#7a0019', weight:2, fillOpacity:.25, fillColor:'#7a0019', interactive:false }).addTo(newL);
+  for (const o of newOutlines()) L.polygon(LL(o.r), { color: o.k === 'OFS' ? '#a3156b' : '#0e7c86', weight: o.k === 'OFS' ? 2 : 1.5, fill:false, dashArray: o.k === 'OES' ? '7 5' : null, interactive:false }).addTo(newL);
+}
+buildNewOutlines();
+const BANDS = [[10,'#d7301f'],[20,'#ef6548'],[30,'#fc8d59'],[44.5,'#fdbb84'],[45.5,'#ffe08a'],[70,'#d9f0a3'],[100,'#addd8e'],[130,'#78c679'],[149.5,'#41ab5d'],[150.5,'#9ecae1'],[200,'#6baed6'],[250,'#3182bd'],[1e9,'#08519c']];
+const hex = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+let newHeat = null;
+function buildNewHeat() {
+  const c = [[-13500,-12500],[17000,-12500],[17000,12500],[-13500,12500]].map(([s,d]) => toLL(...sdToXY(s,d)));
+  const N = Math.max(...c.map(v => v[0])), S = Math.min(...c.map(v => v[0])), E = Math.max(...c.map(v => v[1])), W = Math.min(...c.map(v => v[1]));
+  const w = 320, h = Math.round(w * (N - S) / (E - W) * Math.cos(D.lat0 * Math.PI / 180));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const lat = N - (j + .5) * (N - S) / h, lon = W + (i + .5) * (E - W) / w, r = evaluateNew(lat, lon, 0, NP.E), o = (j * w + i) * 4;
+    let col = null;
+    if (r.strip) col = '#7a0019'; else if (r.limit != null) { const v = r.limit - NP.E; col = BANDS.find(b => v < b[0])[1]; }
+    if (col) { const [R, G, B] = hex(col); img.data[o] = R; img.data[o+1] = G; img.data[o+2] = B; img.data[o+3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0);
+  const op = $('op').value / 100;
+  if (newHeat) map.removeLayer(newHeat);
+  newHeat = L.imageOverlay(cv.toDataURL(), [[S, W], [N, E]], { opacity: op, interactive:false });
+}
+let scheme = 'cur'; try { scheme = localStorage.getItem('via-ols-scheme') || 'cur'; } catch (e) {}
+try { const ts = localStorage.getItem('via-ols-trs'); if (ts) { NP.ofsTrSlope = +ts; $('trs').value = ts; } } catch (e) {}
+function applyLayers() {
+  const sc = scheme !== 'new', sn = scheme !== 'cur', H = $('lHeat').checked, O = $('lSurf').checked;
+  if (sn && H && !newHeat) buildNewHeat();
+  const want = [[heat, H && !sn], [newHeat, H && sn], [surfL, O && sc], [newL, O && sn], [contL, $('lCont').checked && sc]];
+  for (const [l, on] of want) if (l) on ? (map.hasLayer(l) || l.addTo(map)) : map.removeLayer(l);
+  $('lgNew').hidden = !sn; $('tsl').hidden = !sn; $('sch').value = scheme;
+}
+$('op').addEventListener('input', e => { heat.setOpacity(e.target.value / 100); if (newHeat) newHeat.setOpacity(e.target.value / 100); });
+['lHeat', 'lSurf', 'lCont'].forEach(id => $(id).addEventListener('change', applyLayers));
+$('sch').addEventListener('change', e => { scheme = e.target.value; try { localStorage.setItem('via-ols-scheme', scheme); } catch (er) {} applyLayers(); pins.forEach(p => p.m.setIcon(pinIcon(p))); renderRes(pins.find(q => q.id === sel)); renderList(); });
+$('trs').addEventListener('change', e => { NP.ofsTrSlope = +e.target.value; NS = null; try { localStorage.setItem('via-ols-trs', e.target.value); } catch (er) {} newHeat && map.removeLayer(newHeat); newHeat = null; buildNewOutlines(); pins.forEach(p => { calc(p); p.m.setIcon(pinIcon(p)); }); applyLayers(); renderRes(pins.find(q => q.id === sel)); renderList(); });
+applyLayers();
 map.invalidateSize(); map.fitBounds(L.latLngBounds(LL([[-4200, -6200], [4200, 6200]])));
 new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 
 map.on('mousemove', e => {
   const h = +$('iH').value || 0, g = numG();
-  const r = evaluate(e.latlng.lat, e.latlng.lng, h, g);
-  $('readout').innerHTML = r.strip ? '<b>Runway strip</b> – no fixed objects' :
-    r.gov ? 'Max top here <b>' + f1(r.limit) + ' m AMSL</b> · ' + f1(r.limit - g) + ' m above ground · ' + esc(r.gov.n.replace(/ \(.*?\)/, '')) :
-    'Outside the OLS – 150 m AGL obstacle rule applies';
+  const r = evaluate(e.latlng.lat, e.latlng.lng, h, g), n = evaluateNew(e.latlng.lat, e.latlng.lng, h, g);
+  const cTxt = r.strip ? '<b>Runway strip</b> – no fixed objects' : r.gov ? 'OLS max <b>' + f1(r.limit - g) + ' m</b> above ground (' + esc(r.gov.n.replace(/ \(.*?\)/, '')) + ')' : 'Outside the OLS';
+  const nTxt = n.strip ? '<b>Runway strip</b> – no fixed objects' : 'OFS max <b>' + (n.ofs ? f1(n.allowOfs) + ' m' : 'none') + '</b> · OES max <b>' + (n.oes ? f1(n.allowOes) + ' m' : 'none') + '</b> above ground';
+  $('readout').innerHTML = scheme === 'cur' ? cTxt : scheme === 'new' ? nTxt : 'Current: ' + cTxt + '<br>New: ' + nTxt;
 });
 map.on('click', e => { addPin(e.latlng.lat, e.latlng.lng); if (document.body.classList.contains('m')) { sheet(false); } });
 
@@ -1029,12 +1220,20 @@ function numG() { const v = parseFloat($('iG').value); return isFinite(v) ? v : 
 function numH() { const v = parseFloat($('iH').value); return isFinite(v) ? v : null; }
 
 /* ---------- pins ---------- */
+const SEV = { bad:3, warn:2, ok:1, '':0 };
+Object.assign(VC, { NOFS_FIX:'bad', NOFS:'bad', NOES:'warn', OUT100:'bad' });
+const active = p => scheme === 'cur' ? [['cur', p.r]] : scheme === 'new' ? [['new', p.n2]] : [['cur', p.r], ['new', p.n2]];
+const worst = p => active(p).map(a => VC[a[1].verdict] || '').sort((x, y) => SEV[y] - SEV[x])[0];
 function pinIcon(p) {
-  const c = COL[VC[p.r.verdict]] || COL[''];
+  const c = COL[worst(p)] || COL[''];
   const lab = esc(p.n) + (p.h != null ? ' · ' + p.h + ' m' : '');
   return L.divIcon({ className:'', iconSize:[0,0], html:'<div class="pin"><svg viewBox="0 0 30 30"><path d="M15 29 C15 29 4 17 4 11 a11 11 0 0 1 22 0 c0 6-11 18-11 18z" fill="' + c + '" stroke="#fff" stroke-width="2"/><circle cx="15" cy="11" r="4" fill="#fff"/></svg><span>' + lab + '</span></div>' });
 }
-function calc(p) { p.r = evaluate(p.lat, p.lon, p.h == null ? 0 : p.h, p.g); if (p.h == null) p.r.verdict = p.r.strip ? 'STRIP' : 'LIM'; }
+function calc(p) {
+  const h = p.h == null ? 0 : p.h;
+  p.r = evaluate(p.lat, p.lon, h, p.g); p.n2 = evaluateNew(p.lat, p.lon, h, p.g);
+  if (p.h == null) { p.r.verdict = p.r.strip ? 'STRIP' : 'LIM'; p.n2.verdict = p.n2.strip ? 'STRIP' : 'LIM'; }
+}
 function mount(p) {
   calc(p);
   p.m = L.marker([p.lat, p.lon], { draggable:true, icon:pinIcon(p), keyboard:true, title:p.n }).addTo(map);
@@ -1060,8 +1259,19 @@ function update() {
 ['iH', 'iG'].forEach(id => $(id).addEventListener('input', update));
 $('iN').addEventListener('change', update);
 
-function verdictText(r, p) {
+function verdictText(r) {
   const m = r.margin;
+  if (r.scheme === 'new') switch (r.verdict) {
+    case 'NOFS_FIX': return ['Infringes the OFS by ' + f1(-m) + ' m', 'Penetrates the ' + r.ofs.n + '. No fixed objects are allowed above the inner approach, inner transitional or balked landing surfaces (4.4.1), except frangible navaids.'];
+    case 'NOFS': return ['Infringes the OFS by ' + f1(-m) + ' m', 'Penetrates the ' + r.ofs.n + '. New objects or extensions are not allowed above it (4.4.4). Reduce height to ' + f1(r.allowOfs) + ' m or less.'];
+    case 'NOES': return ['Penetrates the OES by ' + f1(-m) + ' m', 'Clear of the OFS, but above the ' + r.oes.n + '. Allowed only if an aeronautical study shows no adverse effect on safety or regularity (4.4.8). Without a study, keep to ' + f1(r.allowOes) + ' m or less.'];
+    case 'TIGHT': return ['Clear, only ' + f1(m) + ' m below a surface', 'Below every OFS and OES, but within 3 m of the ' + r.gov.n + '. Check survey accuracy and cranes.'];
+    case 'CLEAR': return ['Clear by ' + f1(m) + ' m', 'Below every OFS and OES. The lowest here is the ' + r.gov.n + '.'];
+    case 'OUT': return ['Outside the OFS and OES', 'No surface applies here, and the object is less than 100 m above ground.'];
+    case 'OUT100': return ['Obstacle – 100 m or more above ground', 'Outside all surfaces, but 4.6.1 treats objects 100 m or more above ground as obstacles unless an aeronautical study shows otherwise.'];
+    case 'STRIP': return ['Not permitted – runway strip', 'No fixed objects are allowed in the strip, except visual aids on frangible mountings.'];
+    case 'LIM': return [r.ofs || r.oes ? 'Max height here: OFS ' + (r.ofs ? f1(r.allowOfs) + ' m' : 'none') + ' · OES ' + (r.oes ? f1(r.allowOes) + ' m' : 'none') : 'Outside the OFS and OES', 'Enter the object height to check it.'];
+  }
   switch (r.verdict) {
     case 'PEN': return ['Infringes by ' + f1(-m) + ' m', 'Top at ' + f1(r.top) + ' m AMSL penetrates the ' + r.gov.n + '. Reduce height to ' + f1(r.allow) + ' m or less, or refer for aeronautical study.'];
     case 'OFZ': return ['Infringes the OFZ by ' + f1(-m) + ' m', 'Inside the obstacle free zone. No fixed object may penetrate it, except light, frangible navaids needed for air navigation.'];
@@ -1073,42 +1283,49 @@ function verdictText(r, p) {
     case 'LIM': return [r.gov ? 'Max height here: ' + f1(r.allow) + ' m' : 'Outside the OLS', r.gov ? 'Enter the object height to check it. Governing: ' + r.gov.n + ', at ' + f1(r.limit) + ' m AMSL.' : 'Enter a height to check it against the 150 m AGL rule.'];
   }
 }
-function gauge(r, p) {
-  const h = p.h || 0, lim = r.strip ? 0 : (r.gov ? r.allow : null);
-  const top = Math.max(h, lim == null ? h : lim, 5) * 1.2;
-  const Y = v => 180 - v / top * 160, bad = VC[r.verdict] === 'bad', c = COL[VC[r.verdict]] || COL[''];
-  let s = '<svg viewBox="0 0 110 200" role="img" aria-label="Object height against surface limit">';
-  s += '<line x1="4" y1="180" x2="106" y2="180" stroke="currentColor" stroke-width="2"/>';
-  s += '<rect x="4" y="181" width="102" height="10" fill="currentColor" opacity=".12"/>';
+const SLAB = { cur: 'Current OLS (Annex 14, to 20 Nov 2030)', new: 'New OFS + OES (Amdt 18, from 21 Nov 2030)' };
+function gauge(p) {
+  const h = p.h || 0, L = [];
+  for (const [k, r] of active(p)) {
+    if (r.strip) { L.push([0, 'strip', COL.bad, '']); continue; }
+    if (k === 'cur' && r.gov) L.push([r.allow, 'OLS ' + f1(r.allow), '#1f6fb5', '6 4']);
+    if (k === 'new' && r.ofs) L.push([r.allowOfs, 'OFS ' + f1(r.allowOfs), '#a3156b', '']);
+    if (k === 'new' && r.oes) L.push([r.allowOes, 'OES ' + f1(r.allowOes), '#0e7c86', '3 3']);
+  }
+  const top = Math.max(h, ...L.map(l => l[0]), 5) * 1.2, Y = v => 180 - Math.max(0, v) / top * 160, c = COL[worst(p)] || COL[''];
+  let s = '<svg viewBox="0 0 110 200" role="img" aria-label="Object height against surface limits"><line x1="4" y1="180" x2="106" y2="180" stroke="currentColor" stroke-width="2"/><rect x="4" y="181" width="102" height="10" fill="currentColor" opacity=".12"/>';
   if (p.h != null) s += '<rect x="10" y="' + Y(h) + '" width="22" height="' + (180 - Y(h)) + '" fill="' + c + '"/><text x="21" y="' + Math.max(12, Y(h) - 5) + '" font-size="12" font-weight="700" text-anchor="middle" fill="currentColor">' + f1(h) + '</text>';
-  if (lim != null) s += '<line x1="4" y1="' + Y(lim) + '" x2="106" y2="' + Y(lim) + '" stroke="' + (bad ? COL.bad : '#1f6fb5') + '" stroke-width="2.5" stroke-dasharray="6 4"/><text x="104" y="' + (Y(lim) + (Y(lim) < 30 ? 14 : -5)) + '" font-size="11" text-anchor="end" fill="currentColor">limit ' + f1(lim) + '</text>';
+  let lastY = -99; L.sort((a, b) => b[0] - a[0]);
+  for (const [v, lab, col, dash] of L) { const y = Y(v); let ty = y - 4; if (ty - lastY < 12) ty = lastY + 12; lastY = ty; s += '<line x1="36" y1="' + y + '" x2="106" y2="' + y + '" stroke="' + col + '" stroke-width="2.5"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/><text x="106" y="' + Math.min(176, Math.max(10, ty)) + '" font-size="10.5" text-anchor="end" fill="' + col + '" font-weight="700">' + lab + '</text>'; }
   return s + '<text x="4" y="198" font-size="10" fill="currentColor" opacity=".7">m above ground</text></svg>';
 }
 function renderRes(p) {
   const el = $('res');
   if (!p) { el.innerHTML = '<div class="verdict"><h2>No pin selected</h2><p>Click anywhere on the map, or enter coordinates, to drop a pin.</p></div>'; return; }
-  const r = p.r, [t, sub] = verdictText(r, p), rel = r.rel;
+  const A = active(p), rel = p.r.rel;
   const ew = (rel.off >= 0 ? 'E' : 'W'), ref = Math.abs(rel.off) < 2 ? 'on centreline' : f1(Math.abs(rel.off)) + ' m ' + ew;
   const along = rel.along > 3400 ? f1(rel.along - 3400) + ' m N of RWY end' : rel.along < 0 ? f1(-rel.along) + ' m S of RWY end' : f1(rel.fromThr36) + ' m from THR 36';
-  let rows = r.list.map((s, i) => '<tr class="' + (i === 0 && !r.strip ? 'gov' : '') + '"><td>' + esc(s.n) + (i === 0 && !r.strip ? ' (governs)' : '') + '</td><td class="n">' + f1(s.z) + '</td><td class="n">' + f1(s.z - r.ground) + '</td></tr>').join('');
-  el.innerHTML = '<div class="verdict ' + VC[r.verdict] + '"><h2>' + esc(t) + '</h2><p>' + esc(sub) + '</p></div>' +
-    '<div class="rbody"><div class="fig">' + gauge(r, p) + '</div><dl>' +
-    '<dt>Pin</dt><dd>' + esc(p.n) + '</dd>' +
-    '<dt>Top of object</dt><dd>' + (p.h == null ? '–' : f1(r.top) + ' m AMSL') + '</dd>' +
-    '<dt>Surface limit</dt><dd>' + (r.strip ? 'no objects' : r.gov ? f1(r.limit) + ' m AMSL' : 'none') + '</dd>' +
-    '<dt>Max height here</dt><dd>' + (r.strip ? '0 m' : r.gov ? f1(r.allow) + ' m (' + ft(r.allow) + ' ft)' : '< 150 m AGL') + '</dd>' +
-    '<dt>Above runway</dt><dd>' + (r.gov && !r.strip ? f1(r.limit - D.elev) + ' m' : '–') + '</dd>' +
-    '<dt>Latitude</dt><dd>' + fmtDMS(p.lat, 'N', 'S', 2) + '</dd>' +
-    '<dt>Longitude</dt><dd>' + fmtDMS(p.lon, 'E', 'W', 3) + '</dd>' +
-    '<dt>Decimal</dt><dd>' + p.lat.toFixed(6) + ', ' + p.lon.toFixed(6) + '</dd>' +
-    '<dt>From RWY CL</dt><dd>' + ref + '</dd>' +
-    '<dt>Along RWY</dt><dd>' + along + '</dd></dl></div>' +
-    (r.list.length ? '<div style="padding:0 14px 12px"><table><thead><tr><th>Surfaces at this point</th><th style="text-align:right">m AMSL</th><th style="text-align:right">m AGL</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
+  let html = A.map(([k, r]) => { const [t, sub] = verdictText(r); return '<div class="verdict ' + (VC[r.verdict] || '') + '">' + (A.length > 1 ? '<span class="vlab">' + SLAB[k] + '</span>' : '') + '<h2>' + esc(t) + '</h2><p>' + esc(sub) + '</p></div>'; }).join('');
+  let dl = '<dt>Pin</dt><dd>' + esc(p.n) + '</dd><dt>Top of object</dt><dd>' + (p.h == null ? '–' : f1(p.r.top) + ' m AMSL') + '</dd>';
+  for (const [k, r] of A) {
+    if (k === 'cur') dl += '<dt>OLS max height</dt><dd>' + (r.strip ? '0 m (strip)' : r.gov ? f1(r.allow) + ' m (' + ft(r.allow) + ' ft)' : '< 150 m AGL') + '</dd>';
+    else dl += '<dt>OFS max height</dt><dd>' + (r.strip ? '0 m (strip)' : r.ofs ? f1(r.allowOfs) + ' m (' + ft(r.allowOfs) + ' ft)' : 'no OFS') + '</dd><dt>OES max height</dt><dd>' + (r.strip ? '–' : r.oes ? f1(r.allowOes) + ' m (' + ft(r.allowOes) + ' ft)' : 'no OES') + '</dd>';
+  }
+  dl += '<dt>Latitude</dt><dd>' + fmtDMS(p.lat, 'N', 'S', 2) + '</dd><dt>Longitude</dt><dd>' + fmtDMS(p.lon, 'E', 'W', 3) + '</dd><dt>Decimal</dt><dd>' + p.lat.toFixed(6) + ', ' + p.lon.toFixed(6) + '</dd><dt>From RWY CL</dt><dd>' + ref + '</dd><dt>Along RWY</dt><dd>' + along + '</dd>';
+  html += '<div class="rbody"><div class="fig">' + gauge(p) + '</div><dl>' + dl + '</dl></div>';
+  for (const [k, r] of A) {
+    if (!r.list.length) continue;
+    const g0 = k === 'cur' ? (r.strip ? null : r.list[0]) : null;
+    const rows = r.list.map(s => { const kk = k === 'cur' ? 'OLS' : s.k, gov = (k === 'cur' && s === g0) || (k === 'new' && (s === r.ofs || s === r.oes)); return '<tr class="' + (gov ? 'gov' : '') + '"><td><span class="k ' + kk + '">' + kk + '</span>' + esc(s.n) + (gov ? ' (governs)' : '') + '</td><td class="n">' + f1(s.z) + '</td><td class="n">' + f1(s.z - r.ground) + '</td></tr>'; }).join('');
+    html += '<div style="padding:0 14px 12px"><h4>' + (k === 'cur' ? 'Current OLS' : 'New OFS + OES') + ' at this point</h4><table><thead><tr><th>Surface</th><th style="text-align:right">m AMSL</th><th style="text-align:right">m AGL</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  el.innerHTML = html;
 }
+const TAG = { PEN:'Infringes', OFZ:'OFZ', STRIP:'Strip', TIGHT:'Tight', CLEAR:'Clear', OUT:'Outside', OUT150:'≥150 m', OUT100:'≥100 m', LIM:'No height', NOFS:'OFS', NOFS_FIX:'OFS', NOES:'OES study' };
 function renderList() {
   $('pins').innerHTML = pins.length ? pins.map(p => {
-    const c = COL[VC[p.r.verdict]] || COL[''];
-    const tag = { PEN:'Infringes', OFZ:'OFZ', STRIP:'Strip', TIGHT:'Tight', CLEAR:'Clear', OUT:'Outside', OUT150:'≥150 m', LIM:'No height' }[p.r.verdict];
+    const c = COL[worst(p)] || COL[''];
+    const tag = active(p).map(([k, r]) => (scheme === 'both' ? (k === 'cur' ? 'Cur ' : 'New ') : '') + TAG[r.verdict]).join(' · ');
     return '<li data-id="' + p.id + '" class="' + (p.id === sel ? 'sel' : '') + '" tabindex="0"><span class="dot" style="background:' + c + '"></span><span class="nm">' + esc(p.n) + '</span><span style="font-size:14px;color:' + c + ';font-weight:600;white-space:nowrap">' + tag + (p.h != null ? ' · ' + p.h + ' m' : '') + '</span><button class="x" data-del="' + p.id + '" aria-label="Remove ' + esc(p.n) + '">×</button></li>';
   }).join('') : '<li style="cursor:default;grid-template-columns:1fr;color:var(--mute)">No pins yet.</li>';
 }
@@ -1127,13 +1344,13 @@ $('iC').addEventListener('keydown', e => { if (e.key === 'Enter') $('bC').click(
 
 /* ---------- export ---------- */
 function csv() {
-  const H = ['Name','Lat','Lon','Lat DMS','Lon DMS','Ground m AMSL','Height m AGL','Top m AMSL','Governing surface','Limit m AMSL','Max height m AGL','Margin m','Result','Offset from CL m (+E)','Along from S end m'];
+  const H = ['Name','Lat','Lon','Lat DMS','Lon DMS','Ground m AMSL','Height m AGL','Top m AMSL','Current OLS governing surface','Current OLS limit m AMSL','Current OLS max height m AGL','Current OLS margin m','Current OLS result','New OFS governing surface','New OFS limit m AMSL','New OFS max height m AGL','New OES governing surface','New OES limit m AMSL','New OES max height m AGL','New scheme result','Offset from CL m (+E)','Along from S end m'];
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  return [H.map(q).join(',')].concat(pins.map(p => { const r = p.r; return [p.n, p.lat.toFixed(7), p.lon.toFixed(7), fmtDMS(p.lat,'N','S',2), fmtDMS(p.lon,'E','W',3), p.g, p.h, p.h == null ? '' : r.top.toFixed(2), r.strip ? 'Runway strip' : r.gov ? r.gov.n : 'Outside OLS', r.gov && !r.strip ? r.limit.toFixed(2) : '', r.gov && !r.strip ? r.allow.toFixed(2) : '', r.margin == null || p.h == null ? '' : r.margin.toFixed(2), verdictText(r, p)[0], r.rel.off.toFixed(1), r.rel.along.toFixed(1)].map(q).join(','); })).join('\n');
+  return [H.map(q).join(',')].concat(pins.map(p => { const r = p.r, n = p.n2; return [p.n, p.lat.toFixed(7), p.lon.toFixed(7), fmtDMS(p.lat,'N','S',2), fmtDMS(p.lon,'E','W',3), p.g, p.h, p.h == null ? '' : r.top.toFixed(2), r.strip ? 'Runway strip' : r.gov ? r.gov.n : 'Outside OLS', r.gov && !r.strip ? r.limit.toFixed(2) : '', r.gov && !r.strip ? r.allow.toFixed(2) : '', r.margin == null || p.h == null ? '' : r.margin.toFixed(2), verdictText(r)[0], n.strip ? 'Runway strip' : n.ofs ? n.ofs.n : '', n.ofs && !n.strip ? n.ofs.z.toFixed(2) : '', n.ofs && !n.strip ? n.allowOfs.toFixed(2) : '', n.oes && !n.strip ? n.oes.n : '', n.oes && !n.strip ? n.oes.z.toFixed(2) : '', n.oes && !n.strip ? n.allowOes.toFixed(2) : '', verdictText(n)[0], r.rel.off.toFixed(1), r.rel.along.toFixed(1)].map(q).join(','); })).join('\n');
 }
 function kml() {
   const x = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>VIA OLS pin check</name>' + pins.map(p => '<Placemark><name>' + x(p.n) + '</name><description>' + x(verdictText(p.r, p).join(' – ')) + '</description><Point><altitudeMode>absolute</altitudeMode><extrude>1</extrude><coordinates>' + p.lon.toFixed(7) + ',' + p.lat.toFixed(7) + ',' + (p.h == null ? p.g : p.r.top).toFixed(2) + '</coordinates></Point></Placemark>').join('') + '</Document></kml>';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>VIA OLS pin check</name>' + pins.map(p => '<Placemark><name>' + x(p.n) + '</name><description>' + x('Current OLS: ' + verdictText(p.r)[0] + ' | New OFS/OES: ' + verdictText(p.n2)[0]) + '</description><Point><altitudeMode>absolute</altitudeMode><extrude>1</extrude><coordinates>' + p.lon.toFixed(7) + ',' + p.lat.toFixed(7) + ',' + (p.h == null ? p.g : p.r.top).toFixed(2) + '</coordinates></Point></Placemark>').join('') + '</Document></kml>';
 }
 async function copy(t, what) { try { await navigator.clipboard.writeText(t); $('copied').textContent = what + ' copied'; } catch (e) { $('copied').textContent = 'Copy was blocked by the browser'; } setTimeout(() => $('copied').textContent = '', 2500); }
 $('bCsv').addEventListener('click', () => copy(csv(), 'CSV'));
